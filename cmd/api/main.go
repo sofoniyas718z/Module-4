@@ -1,50 +1,46 @@
 package main
 
 import (
-	"errors"
-	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"time"
 
-	"github.com/sofoniyas718z/Module-4/internal/delivery"
 	"github.com/sofoniyas718z/Module-4/internal/menu"
-	"github.com/sofoniyas718z/Module-4/internal/order"
 )
 
+type application struct {
+	logger *log.Logger
+	dishes menu.DishReader
+}
+
 func main() {
-	dishes := menu.Menu()
+	addr := os.Getenv("API_ADDR")
 
-	validOrder := order.Order{
-		Area: "Bole",
+	if addr == "" {
+		addr = ":8080"
 	}
 
-	validOrder.AddItem(dishes[0])
-	validOrder.AddItem(dishes[1])
+	logger := log.New(os.Stdout, "", log.Ldate|log.Ltime)
 
-	total, err := validOrder.TotalSantim()
-
-	if err != nil {
-		fmt.Println("Valid order error:", err)
-	} else {
-		fmt.Printf("Valid order total: %d santim\n", total)
+	app := &application{
+		logger: logger,
+		dishes: menu.NewMemoryStore(),
 	}
 
-	emptyOrder := order.Order{
-		Area: "Bole",
+	srv := &http.Server{
+		Addr:         addr,
+		Handler:      app.routes(),
+		ReadTimeout:  5 * time.Second,
+		WriteTimeout: 10 * time.Second,
+		IdleTimeout:  60 * time.Second,
 	}
 
-	_, err = emptyOrder.TotalSantim()
+	logger.Printf("starting server on %s", addr)
 
-	if errors.Is(err, order.ErrEmptyOrder) {
-		fmt.Println("Empty order detected")
-	}
+	err := srv.ListenAndServe()
 
-	unservedOrder := order.Order{
-		Items: []menu.Dish{dishes[0]},
-		Area:  "Ayat",
-	}
-
-	_, err = unservedOrder.TotalSantim()
-
-	if errors.Is(err, delivery.ErrUnservedArea) {
-		fmt.Println("Unserved delivery area detected")
+	if err != nil && err != http.ErrServerClosed {
+		logger.Fatal(err)
 	}
 }
