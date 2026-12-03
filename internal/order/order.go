@@ -13,8 +13,20 @@ var ErrEmptyOrder = errors.New("order is empty")
 const ServiceFeePercent = 5
 
 type Order struct {
-	Items []menu.Dish
-	Area  string
+	ID       string      `json:"id"`
+	Area     string      `json:"area"`
+	Phone    string      `json:"phone"`
+	Items    []menu.Dish `json:"items"`
+	PlacedAt string      `json:"placed_at"`
+	Total    int         `json:"total_santim"`
+}
+
+func New(area string, phone string, items []menu.Dish) Order {
+	return Order{
+		Area:  area,
+		Phone: phone,
+		Items: items,
+	}
 }
 
 func (o *Order) AddItem(d menu.Dish) {
@@ -40,7 +52,6 @@ func (o Order) TotalSantim() (int, error) {
 	serviceFee := subtotal * ServiceFeePercent / 100
 
 	deliveryFee, err := delivery.FeeSantim(o.Area)
-
 	if err != nil {
 		return 0, fmt.Errorf("delivery fee: %w", err)
 	}
@@ -49,7 +60,5 @@ func (o Order) TotalSantim() (int, error) {
 		deliveryFee = 0
 	}
 
-	total := subtotal + serviceFee + deliveryFee
-
-	return total, nil
+	return subtotal + serviceFee + deliveryFee, nil
 }

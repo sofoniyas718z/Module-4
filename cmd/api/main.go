@@ -7,16 +7,17 @@ import (
 	"time"
 
 	"github.com/sofoniyas718z/Module-4/internal/menu"
+	"github.com/sofoniyas718z/Module-4/internal/order"
 )
 
 type application struct {
 	logger *log.Logger
 	dishes menu.DishReader
+	orders order.Store
 }
 
 func main() {
 	addr := os.Getenv("API_ADDR")
-
 	if addr == "" {
 		addr = ":8080"
 	}
@@ -26,6 +27,7 @@ func main() {
 	app := &application{
 		logger: logger,
 		dishes: menu.NewMemoryStore(),
+		orders: order.NewMemoryStore(),
 	}
 
 	srv := &http.Server{
@@ -39,7 +41,6 @@ func main() {
 	logger.Printf("starting server on %s", addr)
 
 	err := srv.ListenAndServe()
-
 	if err != nil && err != http.ErrServerClosed {
 		logger.Fatal(err)
 	}
