@@ -1,6 +1,9 @@
 package menu
 
-import "errors"
+import (
+	"errors"
+	"sort"
+)
 
 var ErrNotFound = errors.New("dish not found")
 
@@ -9,6 +12,11 @@ type Dish struct {
 	Name        string `json:"name"`
 	PriceSantim int    `json:"price_santim"`
 	IsFasting   bool   `json:"is_fasting"`
+}
+
+type Query struct {
+	Fasting *bool
+	Sort    string
 }
 
 type DishReader interface {
@@ -27,4 +35,29 @@ func Menu() []Dish {
 		{ID: "d7", Name: "Firfir", PriceSantim: 20000, IsFasting: true},
 		{ID: "d8", Name: "Chechebsa", PriceSantim: 15000, IsFasting: true},
 	}
+}
+
+func Filter(dishes []Dish, query Query) []Dish {
+	filtered := make([]Dish, 0, len(dishes))
+
+	for _, dish := range dishes {
+		if query.Fasting != nil && dish.IsFasting != *query.Fasting {
+			continue
+		}
+
+		filtered = append(filtered, dish)
+	}
+
+	switch query.Sort {
+	case "price":
+		sort.Slice(filtered, func(i, j int) bool {
+			return filtered[i].PriceSantim < filtered[j].PriceSantim
+		})
+	case "name":
+		sort.Slice(filtered, func(i, j int) bool {
+			return filtered[i].Name < filtered[j].Name
+		})
+	}
+
+	return filtered
 }

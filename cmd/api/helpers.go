@@ -2,7 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 )
 
 type envelope map[string]any
@@ -11,6 +15,10 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(data)
+}
+
+func readString(qs url.Values, key string) string {
+	return strings.TrimSpace(qs.Get(key))
 }
 
 func (app *application) badRequest(w http.ResponseWriter, message string) {
@@ -37,4 +45,52 @@ func (app *application) serverError(w http.ResponseWriter, err error) {
 			"message": "internal server error",
 		},
 	})
+}
+func readBool(qs url.Values, key string) (bool, error) {
+	value := qs.Get(key)
+
+	if value == "" {
+		return false, nil
+	}
+
+	b, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("%s must be a boolean", key)
+	}
+
+	return b, nil
+}
+
+func readSort(qs url.Values, allowedValues ...string) (string, error) {
+	value := qs.Get("sort")
+
+	if value == "" {
+		return "", nil
+	}
+
+	for _, allowed := range allowedValues {
+		if value == allowed {
+			return value, nil
+		}
+	}
+
+	return "", fmt.Errorf("invalid sort value: %s", value)
+}
+func readID(r *http.Request) (string, error) {
+	id := r.PathValue("id")
+
+	if id == "" || len(id) > 32 {
+		return "", fmt.Errorf("invalid ID")
+	}
+
+	for _, char := range id {
+		if !((char >= 'a' && char <= 'z') ||
+			(char >= 'A' && char <= 'Z') ||
+			(char >= '0' && char <= '9') ||
+			char == '-') {
+			return "", fmt.Errorf("invalid ID")
+		}
+	}
+
+	return id, nil
 }

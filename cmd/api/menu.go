@@ -24,19 +24,50 @@ func (app *application) healthHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
-	dishes := app.dishes.All()
+	qs := r.URL.Query()
 
-	if dishes == nil {
-		dishes = []menu.Dish{}
+	var fasting *bool
+
+	if qs.Has("fasting") {
+		value, err := readBool(qs, "fasting")
+		if err != nil {
+			app.badRequest(w, err.Error())
+			return
+		}
+		fasting = &value
 	}
+
+	sortBy, err := readSort(qs, "price", "name")
+	if err != nil {
+		app.badRequest(w, err.Error())
+		return
+	}
+
+	query := menu.Query{
+		Fasting: fasting,
+		Sort:    sortBy,
+	}
+
+	dishes := menu.Filter(app.dishes.All(), query)
 
 	writeJSON(w, http.StatusOK, envelope{
 		"data": dishes,
+		"meta": map[string]any{
+			"count": len(dishes),
+			"sort":  sortBy,
+			"filters": map[string]any{
+				"fasting": fasting,
+			},
+		},
 	})
 }
 
 func (app *application) showDish(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+	id, err := readID(r)
+	if err != nil {
+		app.notFound(w, "dish not found")
+		return
+	}
 
 	dish, err := app.dishes.ByID(id)
 

@@ -13,6 +13,7 @@ var ErrOrderNotFound = errors.New("order not found")
 type Store interface {
 	Create(o *Order) error
 	ByID(id string) (*Order, error)
+	All() []*Order
 }
 
 type MemoryStore struct {
@@ -55,4 +56,16 @@ func (m *MemoryStore) ByID(id string) (*Order, error) {
 	}
 
 	return o, nil
+}
+func (m *MemoryStore) All() []*Order {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	orders := make([]*Order, 0, len(m.orders))
+
+	for _, o := range m.orders {
+		orders = append(orders, o)
+	}
+
+	return orders
 }

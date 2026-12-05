@@ -1,12 +1,31 @@
 package order
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
 	"github.com/sofoniyas718z/Module-4/internal/delivery"
 	"github.com/sofoniyas718z/Module-4/internal/menu"
 )
+
+type Status string
+
+const (
+	StatusPending   Status = "pending"
+	StatusConfirmed Status = "confirmed"
+	StatusPreparing Status = "preparing"
+	StatusCompleted Status = "completed"
+	StatusCancelled Status = "cancelled"
+)
+
+func (s Status) String() string {
+	return string(s)
+}
+
+func (s Status) MarshalJSON() ([]byte, error) {
+	return json.Marshal(s.String())
+}
 
 var ErrEmptyOrder = errors.New("order is empty")
 
@@ -19,13 +38,38 @@ type Order struct {
 	Items    []menu.Dish `json:"items"`
 	PlacedAt string      `json:"placed_at"`
 	Total    int         `json:"total_santim"`
+	Status   Status      `json:"status"`
+}
+
+type Query struct {
+	Status Status
+	Area   string
+}
+
+func Filter(orders []*Order, query Query) []*Order {
+	filtered := make([]*Order, 0, len(orders))
+
+	for _, o := range orders {
+		if query.Status != "" && o.Status != query.Status {
+			continue
+		}
+
+		if query.Area != "" && o.Area != query.Area {
+			continue
+		}
+
+		filtered = append(filtered, o)
+	}
+
+	return filtered
 }
 
 func New(area string, phone string, items []menu.Dish) Order {
 	return Order{
-		Area:  area,
-		Phone: phone,
-		Items: items,
+		Area:   area,
+		Phone:  phone,
+		Items:  items,
+		Status: StatusPending,
 	}
 }
 
