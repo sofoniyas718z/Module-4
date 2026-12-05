@@ -1,31 +1,83 @@
-### Health check
-GET http://localhost:8080/health
+@baseUrl = http://localhost:8080
+@orderId = REPLACE_WITH_ORDER_ID
 
-### Get all dishes
-GET http://localhost:8080/menu
+### Health Check
+GET {{baseUrl}}/v1/health
 
-### Get one dish
-GET http://localhost:8080/menu/d1
+### Retrieve All Dishes
+GET {{baseUrl}}/v1/dishes
 
-### Get nonexistent dish
-GET http://localhost:8080/menu/d99
+### Retrieve One Dish
+GET {{baseUrl}}/v1/dishes/d1
 
-### Create an order
-POST http://localhost:8080/orders
+### Retrieve Fasting Dishes
+GET {{baseUrl}}/v1/dishes?fasting=true
+
+### Sort Dishes by Price
+GET {{baseUrl}}/v1/dishes?sort=price
+
+### Retrieve First Page
+GET {{baseUrl}}/v1/dishes?page=1&limit=2
+
+### Retrieve Second Page
+GET {{baseUrl}}/v1/dishes?page=2&limit=2
+
+### Filter, Sort, and Paginate Dishes
+GET {{baseUrl}}/v1/dishes?fasting=true&sort=price&page=1&limit=10
+
+### Invalid Pagination
+GET {{baseUrl}}/v1/dishes?page=0&limit=10
+
+### Create an Order
+POST {{baseUrl}}/v1/orders
 Content-Type: application/json
 
 {
-    "area": "Bole",
-    "phone": "0911223344",
-    "dish_ids": ["d1", "d2", "d4"]
+  "area": "Bole",
+  "phone": "0911223344",
+  "dish_ids": ["d1", "d2", "d4"]
 }
 
-### Create order with unknown dish
-POST http://localhost:8080/orders
+### Retrieve All Orders
+GET {{baseUrl}}/v1/orders
+
+### Filter Orders by Status
+GET {{baseUrl}}/v1/orders?status=pending
+
+### Filter Orders by Area
+GET {{baseUrl}}/v1/orders?area=Bole
+
+### Retrieve One Order
+GET {{baseUrl}}/v1/orders/{{orderId}}
+
+### Confirm Order
+PATCH {{baseUrl}}/v1/orders/{{orderId}}
 Content-Type: application/json
 
 {
-    "area": "Bole",
-    "phone": "0911223344",
-    "dish_ids": ["d99"]
+  "status": "confirmed"
+}
+
+### Move Order to Preparing
+PATCH {{baseUrl}}/v1/orders/{{orderId}}
+Content-Type: application/json
+
+{
+  "status": "preparing"
+}
+
+### Complete Order
+PATCH {{baseUrl}}/v1/orders/{{orderId}}
+Content-Type: application/json
+
+{
+  "status": "completed"
+}
+
+### Test Invalid Status Transition
+PATCH {{baseUrl}}/v1/orders/{{orderId}}
+Content-Type: application/json
+
+{
+  "status": "pending"
 }

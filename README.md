@@ -1,49 +1,146 @@
 ## API Endpoints
 
-| Method | Endpoint   | Description         |
-| ------ | ---------- | ------------------- |
-| GET    | /health    | Check API health    |
-| GET    | /menu      | Retrieve all dishes |
-| GET    | /menu/{id} | Retrieve a dish     |
-| POST   | /orders    | Create a new order  |
+All API endpoints use the `/v1` version prefix.
+
+| Method | Endpoint          | Description         |
+| ------ | ----------------- | ------------------- |
+| GET    | `/v1/health`      | Check API health    |
+| GET    | `/v1/dishes`      | Retrieve dishes     |
+| GET    | `/v1/dishes/{id}` | Retrieve a dish     |
+| POST   | `/v1/orders`      | Create a new order  |
+| GET    | `/v1/orders`      | Retrieve orders     |
+| GET    | `/v1/orders/{id}` | Retrieve an order   |
+| PATCH  | `/v1/orders/{id}` | Update order status |
+
+## Dish Endpoints
+
+### Retrieve Dishes
+
+GET `/v1/dishes`
+
+Supports the following query parameters:
+
+| Parameter | Description                | Example        |
+| --------- | -------------------------- | -------------- |
+| `fasting` | Filter fasting dishes      | `fasting=true` |
+| `sort`    | Sort dishes by price       | `sort=price`   |
+| `page`    | Select a page              | `page=1`       |
+| `limit`   | Number of results per page | `limit=10`     |
+
+Default pagination values:
+
+- Page: 1
+- Limit: 20
+- Maximum limit: 100
+
+Example:
+
+`GET /v1/dishes?fasting=true&sort=price&page=1&limit=10`
+
+Collection responses include pagination metadata:
+
+- `page`: Current page.
+- `limit`: Number of results requested.
+- `total`: Total matching records.
+- `pages`: Total number of pages.
+
+Invalid pagination parameters return `400 Bad Request`.
+
+### Retrieve One Dish
+
+GET `/v1/dishes/{id}`
+
+Returns a single dish using its ID.
+
+## Order Endpoints
 
 ### Create an Order
 
-POST `/orders`
+POST `/v1/orders`
 
 Request body:
 
+```json
 {
-"area": "Bole",
-"phone": "0911223344",
-"dish_ids": ["d1", "d2", "d4"]
+  "area": "Bole",
+  "phone": "0911223344",
+  "dish_ids": ["d1", "d2", "d4"]
 }
+```
 
 Successful response: `201 Created`
 
-The server retrieves dish information, calculates the subtotal,
-service fee, and delivery fee, then stores the order.
+The server retrieves dish information, calculates the subtotal, service fee, and delivery fee, then stores the order.
 
-### Error Responses
+New orders receive the `pending` status.
 
-- 400: Invalid request or unsupported delivery area.
-- 404: Resource not found.
-- 500: Internal server error.
+### Retrieve Orders
 
-All responses use a consistent JSON envelope.
+GET `/v1/orders`
+
+Supports filtering by:
+
+- `status`
+- `area`
+
+Example:
+
+`GET /v1/orders?status=pending&area=Bole`
+
+### Retrieve One Order
+
+GET `/v1/orders/{id}`
+
+Returns a single order using its ID.
+
+Order responses use `Cache-Control: no-store` to prevent caching.
+
+### Update Order Status
+
+PATCH `/v1/orders/{id}`
+
+Request body:
+
+```json
+{
+  "status": "confirmed"
+}
+```
+
+Supported order statuses:
+
+- `pending`
+- `confirmed`
+- `preparing`
+- `completed`
+- `cancelled`
+
+Valid status transitions:
+
+- `pending` → `confirmed` or `cancelled`
+- `confirmed` → `preparing` or `cancelled`
+- `preparing` → `completed`
+
+Invalid status transitions return `409 Conflict`.
+
+## Caching
+
+The dish listing endpoint supports HTTP caching.
+
+`GET /v1/dishes` returns:
+
+- `Cache-Control: public, max-age=60`
+- `ETag`: A hash identifying the response.
+
+Clients can send the ETag using the `If-None-Match` request header.
+
+If the response has not changed, the server returns `304 Not Modified` without a response body.
+
+Order details use `Cache-Control: no-store`.
 
 ## API Response Contract
 
 All API responses use JSON.
-
-| Endpoint       | Method | Success Status | Description                                        |
-| -------------- | ------ | -------------- | -------------------------------------------------- |
-| `/health`      | GET    | 200            | Checks API availability                            |
-| `/menu`        | GET    | 200            | Lists dishes, supports fasting filters and sorting |
-| `/menu/{id}`   | GET    | 200            | Retrieves one dish                                 |
-| `/orders`      | POST   | 201            | Creates an order                                   |
-| `/orders`      | GET    | 200            | Lists orders, supports status and area filters     |
-| `/orders/{id}` | GET    | 200            | Retrieves one order                                |
 
 ### Response conventions
 
@@ -54,3 +151,22 @@ All API responses use JSON.
 - Timestamps use RFC3339 format.
 - Prices are represented as integer santim values.
 - HTTP status codes communicate the result of each request.
+
+### Error Responses
+
+| Status | Description                           |
+| ------ | ------------------------------------- |
+| 400    | Invalid request or parameters         |
+| 404    | Resource not found                    |
+| 409    | Conflict or invalid status transition |
+| 500    | Internal server error                 |
+
+All error responses follow the same JSON envelope:
+
+```json
+{
+  "error": {
+    "message": "error description"
+  }
+}
+```

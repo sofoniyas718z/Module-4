@@ -19,6 +19,19 @@ const (
 	StatusCancelled Status = "cancelled"
 )
 
+func (s Status) CanTransitionTo(next Status) bool {
+	switch s {
+	case StatusPending:
+		return next == StatusConfirmed || next == StatusCancelled
+	case StatusConfirmed:
+		return next == StatusPreparing || next == StatusCancelled
+	case StatusPreparing:
+		return next == StatusCompleted
+	default:
+		return false
+	}
+}
+
 func (s Status) String() string {
 	return string(s)
 }
@@ -27,7 +40,10 @@ func (s Status) MarshalJSON() ([]byte, error) {
 	return json.Marshal(s.String())
 }
 
-var ErrEmptyOrder = errors.New("order is empty")
+var (
+	ErrEmptyOrder              = errors.New("order is empty")
+	ErrInvalidStatusTransition = errors.New("invalid status transition")
+)
 
 const ServiceFeePercent = 5
 

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -26,40 +28,82 @@ func (app *application) healthHandler(w http.ResponseWriter, r *http.Request) {
 func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 	qs := r.URL.Query()
 
-	var fasting *bool
-
-	if qs.Has("fasting") {
-		value, err := readBool(qs, "fasting")
-		if err != nil {
-			app.badRequest(w, err.Error())
-			return
-		}
-		fasting = &value
-	}
-
-	sortBy, err := readSort(qs, "price", "name")
+	fasting, err := readBool(qs, "fasting")
 	if err != nil {
 		app.badRequest(w, err.Error())
 		return
 	}
 
-	query := menu.Query{
-		Fasting: fasting,
-		Sort:    sortBy,
+	var fastingFilter *bool
+
+	if qs.Has("fasting") {
+		fastingFilter = &fasting
+	}
+	sort, err := readSort(qs)
+	if err != nil {
+		app.badRequest(w, err.Error())
+		return
 	}
 
-	dishes := menu.Filter(app.dishes.All(), query)
+	page, err := readInt(qs, "page", 1)
+	if err != nil || page < 1 {
+		app.badRequest(w, "page must be an integer greater than 0")
+		return
+	}
 
-	writeJSON(w, http.StatusOK, envelope{
+	limit, err := readInt(qs, "limit", 20)
+	if err != nil || limit < 1 {
+		app.badRequest(w, "limit must be an integer greater than 0")
+		return
+	}
+
+	if limit > 100 {
+		limit = 100
+	}
+
+	query := menu.Query{
+		Fasting: fastingFilter,
+		Sort:    sort,
+	}
+
+	dishes, total, err := app.dishes.Page(query, page, limit)
+	if err != nil {
+		app.serverError(w, err)
+		return
+	}
+
+	pages := (total + limit - 1) / limit
+
+	response := envelope{
 		"data": dishes,
-		"meta": map[string]any{
-			"count": len(dishes),
-			"sort":  sortBy,
-			"filters": map[string]any{
-				"fasting": fasting,
-			},
+		"meta": map[string]int{
+			"page":  page,
+			"limit": limit,
+			"total": total,
+			"pages": pages,
 		},
-	})
+	}
+
+	body, err := json.Marshal(response)
+	if err != nil {
+		app.serverError(w, err)
+		return
+	}
+
+	hash := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(hash[:]) + `"`
+
+	w.Header().Set("Cache-Control", "public, max-age=60")
+	w.Header().Set("ETag", etag)
+
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	w.Write(body)
 }
 
 func (app *application) showDish(w http.ResponseWriter, r *http.Request) {

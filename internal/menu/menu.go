@@ -20,7 +20,7 @@ type Query struct {
 }
 
 type DishReader interface {
-	All() []Dish
+	Page(query Query, page, limit int) ([]Dish, int, error)
 	ByID(id string) (Dish, error)
 }
 

@@ -94,3 +94,18 @@ func readID(r *http.Request) (string, error) {
 
 	return id, nil
 }
+
+func readInt(qs url.Values, key string, defaultValue int) (int, error) {
+	value := qs.Get(key)
+
+	if value == "" {
+		return defaultValue, nil
+	}
+
+	n, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, fmt.Errorf("%s must be an integer", key)
+	}
+
+	return n, nil
+}
