@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/sofoniyas718z/Module-4/internal/validator"
 )
 
 type envelope map[string]any
@@ -108,4 +110,12 @@ func readInt(qs url.Values, key string, defaultValue int) (int, error) {
 	}
 
 	return n, nil
+}
+func (app *application) failedValidation(w http.ResponseWriter, errors []*validator.ValidationError) {
+	writeJSON(w, http.StatusUnprocessableEntity, envelope{
+		"error": map[string]any{
+			"message": "validation failed",
+			"fields":  errors,
+		},
+	})
 }

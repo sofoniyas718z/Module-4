@@ -152,6 +152,63 @@ All API responses use JSON.
 - Prices are represented as integer santim values.
 - HTTP status codes communicate the result of each request.
 
+## Validation and Error Handling
+
+Order creation validates request data before creating an order.
+
+The following fields are validated:
+
+- `area`: Must be provided and must be a supported delivery area.
+- `phone`: Must contain exactly 10 digits.
+- `dish_ids`: Must contain at least one dish, and every dish ID must exist.
+
+### Validation Errors
+
+Validation failures return `422 Unprocessable Entity`.
+
+Example response:
+
+```json
+{
+  "error": {
+    "message": "validation failed",
+    "fields": [
+      {
+        "field": "phone",
+        "message": "must contain exactly 10 digits"
+      },
+      {
+        "field": "dish_ids",
+        "message": "unknown dish ID: d99"
+      }
+    ]
+  }
+}
+```
+
+### Error Status Codes
+
+| Status | Description                           |
+| ------ | ------------------------------------- |
+| 400    | Invalid request body or parameters    |
+| 404    | Resource not found                    |
+| 409    | Conflict or invalid status transition |
+| 422    | Request values failed validation      |
+| 500    | Internal server error                 |
+
+### Validator Package
+
+The `internal/validator` package provides reusable validation functionality.
+
+It supports:
+
+- `Check()`: Checks a condition and records an error when it fails.
+- `AddError()`: Adds a validation error.
+- `Valid()`: Checks whether validation passed.
+- `Error()`: Combines validation errors into a single error message.
+
+Automated tests are included in `internal/validator/validator_test.go`.
+
 ### Error Responses
 
 | Status | Description                           |

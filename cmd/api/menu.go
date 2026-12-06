@@ -9,6 +9,7 @@ import (
 
 	"github.com/sofoniyas718z/Module-4/internal/menu"
 	"github.com/sofoniyas718z/Module-4/internal/order"
+	"github.com/sofoniyas718z/Module-4/internal/validator"
 )
 
 type createOrderRequest struct {
@@ -143,10 +144,20 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(input.DishIDs) == 0 {
-		app.badRequest(w, "order must contain at least one dish")
-		return
+	var v validator.Validator
+
+	v.Check(input.Area != "", "area", "must be provided")
+	phoneDigits := len(input.Phone) == 10
+
+	for _, char := range input.Phone {
+		if char < '0' || char > '9' {
+			phoneDigits = false
+			break
+		}
 	}
+
+	v.Check(phoneDigits, "phone", "must contain exactly 10 digits")
+	v.Check(len(input.DishIDs) > 0, "dish_ids", "must contain at least one dish")
 
 	items := make([]menu.Dish, 0, len(input.DishIDs))
 
@@ -154,12 +165,16 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 		dish, err := app.dishes.ByID(id)
 
 		if errors.Is(err, menu.ErrNotFound) {
-			app.badRequest(w, "unknown dish ID: "+id)
-			return
+			v.AddError("dish_ids", "unknown dish ID: "+id)
+			continue
 		}
 
 		if err != nil {
 			app.serverError(w, err)
+			return
+		}
+		if !v.Valid() {
+			app.failedValidation(w, v.Errors)
 			return
 		}
 
@@ -170,7 +185,8 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 
 	total, err := o.TotalSantim()
 	if err != nil {
-		app.badRequest(w, "invalid delivery area")
+		v.AddError("area", "is not a supported delivery area")
+		app.failedValidation(w, v.Errors)
 		return
 	}
 
