@@ -16,7 +16,7 @@ func (app *application) routes() http.Handler {
 	mux.HandleFunc("PATCH /v1/orders/{id}", app.updateOrderStatus)
 	mux.HandleFunc("/", app.notFoundRoute)
 
-	return mux
+	return secureHeaders(app.logRequest(enableCORS(mux)))
 }
 
 func (app *application) notFoundRoute(w http.ResponseWriter, r *http.Request) {

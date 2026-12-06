@@ -142,7 +142,7 @@ Order details use `Cache-Control: no-store`.
 
 All API responses use JSON.
 
-### Response conventions
+### Response Conventions
 
 - Successful responses contain a `data` field.
 - Collection responses also contain a `meta` field.
@@ -209,14 +209,7 @@ It supports:
 
 Automated tests are included in `internal/validator/validator_test.go`.
 
-### Error Responses
-
-| Status | Description                           |
-| ------ | ------------------------------------- |
-| 400    | Invalid request or parameters         |
-| 404    | Resource not found                    |
-| 409    | Conflict or invalid status transition |
-| 500    | Internal server error                 |
+### Error Response Format
 
 All error responses follow the same JSON envelope:
 
@@ -227,3 +220,36 @@ All error responses follow the same JSON envelope:
   }
 }
 ```
+
+## Day 59: API Middleware and Security
+
+Implemented HTTP middleware to improve API security, request visibility, and cross-origin access.
+
+### Features
+
+- Request logging middleware to record HTTP methods and request paths.
+- Security headers middleware:
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: deny`
+  - `Referrer-Policy: no-referrer`
+- CORS middleware allowing requests from `http://localhost:3000`.
+- CORS preflight handling for OPTIONS requests.
+- Middleware chaining to apply multiple middleware functions.
+
+### Tests
+
+Added middleware tests covering:
+
+- Security header values.
+- Allowed and disallowed origins.
+- CORS preflight status and response headers.
+
+### Verification
+
+The following checks passed:
+
+- `go test ./...`
+- `go test -race ./...`
+- `go vet ./...`
+- `gofmt -l .`
+- `git diff --check`
