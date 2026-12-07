@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -39,8 +40,14 @@ func (app *application) notFound(w http.ResponseWriter, message string) {
 	})
 }
 
-func (app *application) serverError(w http.ResponseWriter, err error) {
-	app.logger.Printf("server error: %v", err)
+func (app *application) serverError(w http.ResponseWriter, r *http.Request, err error) {
+	logger := app.logger
+
+	if requestLogger, ok := r.Context().Value(requestLoggerKey).(*slog.Logger); ok {
+		logger = requestLogger
+	}
+
+	logger.Error("server error", "error", err)
 
 	writeJSON(w, http.StatusInternalServerError, envelope{
 		"error": map[string]string{
@@ -48,6 +55,7 @@ func (app *application) serverError(w http.ResponseWriter, err error) {
 		},
 	})
 }
+
 func readBool(qs url.Values, key string) (bool, error) {
 	value := qs.Get(key)
 

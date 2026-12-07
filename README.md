@@ -253,3 +253,71 @@ The following checks passed:
 - `go vet ./...`
 - `gofmt -l .`
 - `git diff --check`
+
+## Day 60: Logging and API Documentation
+
+Implemented structured logging and interactive API documentation.
+
+### Structured Logging
+
+Used Go's standard library `log/slog` to implement structured application logging.
+
+Features:
+
+- Development environment uses human-readable text logs.
+- Production environment uses structured JSON logs.
+- Request logging records HTTP methods and request paths.
+- Each request receives a unique request ID.
+- Request IDs are included in request-scoped logs.
+- Server errors are logged with relevant request information.
+
+Set `APP_ENV=production` to enable JSON logging.
+
+### Swagger / OpenAPI Documentation
+
+Integrated Swagger UI using Swaggo to document and explore the API.
+
+Features:
+
+- Documented API endpoints, parameters, request bodies, and responses.
+- Generated OpenAPI documentation.
+- Added interactive Swagger UI.
+- Tested API endpoints directly through the browser.
+
+### Accessing Swagger UI
+
+Start the API server:
+
+```powershell
+go run ./cmd/api
+```
+
+Open:
+
+`http://localhost:8080/swagger/index.html`
+
+### Regenerating API Documentation
+
+After changing Swagger annotations, regenerate the documentation:
+
+```powershell
+swag init -g cmd/api/main.go
+```
+
+Generated documentation is stored in the `docs/` directory:
+
+- `docs.go`
+- `swagger.json`
+- `swagger.yaml`
+
+### Verification
+
+The following checks were performed:
+
+- `go test ./...`
+- `go test -race ./...`
+- `go vet ./...`
+- `gofmt -l .`
+- `git diff --check`
+
+Swagger UI was used to successfully test health checks, dish retrieval, order creation, order retrieval, order updates, and order filtering.

@@ -1,10 +1,15 @@
 package main
 
-import "net/http"
+import (
+	"net/http"
+
+	_ "github.com/sofoniyas718z/Module-4/docs"
+	httpSwagger "github.com/swaggo/http-swagger"
+)
 
 func (app *application) routes() http.Handler {
 	mux := http.NewServeMux()
-
+	mux.Handle("GET /swagger/", httpSwagger.Handler())
 	mux.HandleFunc("GET /v1/health", app.healthHandler)
 
 	mux.HandleFunc("GET /v1/dishes", app.listMenu)
@@ -16,7 +21,7 @@ func (app *application) routes() http.Handler {
 	mux.HandleFunc("PATCH /v1/orders/{id}", app.updateOrderStatus)
 	mux.HandleFunc("/", app.notFoundRoute)
 
-	return secureHeaders(app.logRequest(enableCORS(mux)))
+	return app.requestID(secureHeaders(app.logRequest(enableCORS(mux))))
 }
 
 func (app *application) notFoundRoute(w http.ResponseWriter, r *http.Request) {

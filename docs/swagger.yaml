@@ -1,0 +1,373 @@
+basePath: /v1
+definitions:
+  main.DishResponse:
+    properties:
+      data:
+        $ref: '#/definitions/menu.Dish'
+    type: object
+  main.ErrorDetails:
+    properties:
+      message:
+        type: string
+    type: object
+  main.ErrorResponse:
+    properties:
+      error:
+        $ref: '#/definitions/main.ErrorDetails'
+    type: object
+  main.HealthData:
+    properties:
+      status:
+        type: string
+    type: object
+  main.HealthResponse:
+    properties:
+      data:
+        $ref: '#/definitions/main.HealthData'
+    type: object
+  main.ListDishesResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/menu.Dish'
+        type: array
+      meta:
+        $ref: '#/definitions/main.PaginationMetadata'
+    type: object
+  main.ListOrdersResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/order.Order'
+        type: array
+      meta:
+        $ref: '#/definitions/main.OrdersMetadata'
+    type: object
+  main.OrderFilters:
+    properties:
+      area:
+        type: string
+      status:
+        type: string
+    type: object
+  main.OrderResponse:
+    properties:
+      data:
+        $ref: '#/definitions/order.Order'
+    type: object
+  main.OrdersMetadata:
+    properties:
+      count:
+        type: integer
+      filters:
+        $ref: '#/definitions/main.OrderFilters'
+    type: object
+  main.PaginationMetadata:
+    properties:
+      limit:
+        type: integer
+      page:
+        type: integer
+      pages:
+        type: integer
+      total:
+        type: integer
+    type: object
+  main.UpdateOrderStatusRequest:
+    properties:
+      status:
+        $ref: '#/definitions/order.Status'
+    type: object
+  main.createOrderRequest:
+    properties:
+      area:
+        type: string
+      dish_ids:
+        items:
+          type: string
+        type: array
+      phone:
+        type: string
+    type: object
+  menu.Dish:
+    properties:
+      id:
+        type: string
+      is_fasting:
+        type: boolean
+      name:
+        type: string
+      price_santim:
+        type: integer
+    type: object
+  order.Order:
+    properties:
+      area:
+        type: string
+      id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/menu.Dish'
+        type: array
+      phone:
+        type: string
+      placed_at:
+        type: string
+      status:
+        $ref: '#/definitions/order.Status'
+      total_santim:
+        type: integer
+    type: object
+  order.Status:
+    enum:
+    - pending
+    - confirmed
+    - preparing
+    - completed
+    - cancelled
+    type: string
+    x-enum-varnames:
+    - StatusPending
+    - StatusConfirmed
+    - StatusPreparing
+    - StatusCompleted
+    - StatusCancelled
+host: localhost:8080
+info:
+  contact: {}
+  description: API for managing dishes and food orders.
+  title: Addis Eats API
+  version: "1.0"
+paths:
+  /dishes:
+    get:
+      description: Returns a paginated list of dishes with optional filtering and
+        sorting.
+      parameters:
+      - description: Filter dishes by fasting status
+        in: query
+        name: fasting
+        type: boolean
+      - description: Sort dishes by price or name
+        enum:
+        - price
+        - name
+        in: query
+        name: sort
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - default: 20
+        description: Number of dishes per page
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.ListDishesResponse'
+        "304":
+          description: Not Modified
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: List dishes
+      tags:
+      - Dishes
+  /dishes/{id}:
+    get:
+      description: Returns a single dish by its ID.
+      parameters:
+      - description: Dish ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.DishResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Get a dish
+      tags:
+      - Dishes
+  /health:
+    get:
+      description: Checks whether the API is running.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.HealthResponse'
+      summary: Health check
+      tags:
+      - Health
+  /orders:
+    get:
+      description: Returns all orders with optional filtering by status and delivery
+        area.
+      parameters:
+      - description: Filter by order status
+        enum:
+        - pending
+        - confirmed
+        - preparing
+        - completed
+        - cancelled
+        in: query
+        name: status
+        type: string
+      - description: Filter by delivery area
+        in: query
+        name: area
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.ListOrdersResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: List orders
+      tags:
+      - Orders
+    post:
+      consumes:
+      - application/json
+      description: Creates a new food order after validating the customer details
+        and requested dishes.
+      parameters:
+      - description: Order details
+        in: body
+        name: order
+        required: true
+        schema:
+          $ref: '#/definitions/main.createOrderRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/main.OrderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "422":
+          description: Validation failed
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Create an order
+      tags:
+      - Orders
+  /orders/{id}:
+    get:
+      description: Returns a single order by its ID.
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.OrderResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Get an order
+      tags:
+      - Orders
+    patch:
+      consumes:
+      - application/json
+      description: Updates the status of an existing order.
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New order status
+        in: body
+        name: status
+        required: true
+        schema:
+          $ref: '#/definitions/main.UpdateOrderStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.OrderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Update order status
+      tags:
+      - Orders
+schemes:
+- http
+swagger: "2.0"

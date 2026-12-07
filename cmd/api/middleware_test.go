@@ -1,8 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"encoding/hex"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -100,5 +104,85 @@ func TestEnableCORSPreflight(t *testing.T) {
 		if got := rr.Header().Get(header); got != want {
 			t.Errorf("%s: want %q, got %q", header, want, got)
 		}
+	}
+}
+func TestRequestID(t *testing.T) {
+	var firstID string
+	var secondID string
+
+	nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := r.Context().Value(requestIDKey).(string)
+
+		if !ok {
+			t.Error("request ID not found in context")
+			return
+		}
+
+		if _, err := hex.DecodeString(id); err != nil {
+			t.Errorf("request ID is not valid hexadecimal: %v", err)
+		}
+
+		if len(id) != 32 {
+			t.Errorf("want request ID length 32, got %d", len(id))
+		}
+
+		if firstID == "" {
+			firstID = id
+		} else {
+			secondID = id
+		}
+	})
+
+	app := &application{}
+	handler := app.requestID(nextHandler)
+
+	for i := 0; i < 2; i++ {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+
+		handler.ServeHTTP(rr, req)
+	}
+
+	if firstID == secondID {
+		t.Error("expected different request IDs")
+	}
+}
+func TestRequestLogger(t *testing.T) {
+	var logOutput bytes.Buffer
+
+	app := &application{
+		logger: slog.New(slog.NewTextHandler(&logOutput, nil)),
+	}
+
+	nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		logger, ok := r.Context().Value(requestLoggerKey).(*slog.Logger)
+
+		if !ok {
+			t.Error("request logger not found in context")
+			return
+		}
+
+		logger.Info("handler executed")
+	})
+
+	handler := app.requestID(app.logRequest(nextHandler))
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/v1/health", nil)
+
+	handler.ServeHTTP(rr, req)
+
+	output := logOutput.String()
+
+	if !strings.Contains(output, "request_id=") {
+		t.Error("expected logs to contain request ID")
+	}
+
+	if !strings.Contains(output, "handler executed") {
+		t.Error("expected handler log message")
+	}
+
+	if strings.Count(output, "request_id=") != 2 {
+		t.Error("expected both log entries to contain the request ID")
 	}
 }

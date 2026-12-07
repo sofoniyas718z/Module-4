@@ -18,6 +18,12 @@ type createOrderRequest struct {
 	DishIDs []string `json:"dish_ids"`
 }
 
+// @Summary Health check
+// @Description Checks whether the API is running.
+// @Tags Health
+// @Produce json
+// @Success 200 {object} HealthResponse
+// @Router /health [get]
 func (app *application) healthHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, envelope{
 		"data": map[string]string{
@@ -26,6 +32,19 @@ func (app *application) healthHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// @Summary List dishes
+// @Description Returns a paginated list of dishes with optional filtering and sorting.
+// @Tags Dishes
+// @Produce json
+// @Param fasting query bool false "Filter dishes by fasting status"
+// @Param sort query string false "Sort dishes by price or name" Enums(price,name)
+// @Param page query int false "Page number" default(1) minimum(1)
+// @Param limit query int false "Number of dishes per page" default(20) minimum(1) maximum(100)
+// @Success 200 {object} ListDishesResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /dishes [get]
+// @Success 304 {string} string "Not Modified"
 func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 	qs := r.URL.Query()
 
@@ -40,7 +59,7 @@ func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 	if qs.Has("fasting") {
 		fastingFilter = &fasting
 	}
-	sort, err := readSort(qs)
+	sort, err := readSort(qs, "price", "name")
 	if err != nil {
 		app.badRequest(w, err.Error())
 		return
@@ -69,7 +88,7 @@ func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 
 	dishes, total, err := app.dishes.Page(query, page, limit)
 	if err != nil {
-		app.serverError(w, err)
+		app.serverError(w, r, err)
 		return
 	}
 
@@ -87,7 +106,7 @@ func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 
 	body, err := json.Marshal(response)
 	if err != nil {
-		app.serverError(w, err)
+		app.serverError(w, r, err)
 		return
 	}
 
@@ -107,6 +126,15 @@ func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 	w.Write(body)
 }
 
+// @Summary Get a dish
+// @Description Returns a single dish by its ID.
+// @Tags Dishes
+// @Produce json
+// @Param id path string true "Dish ID"
+// @Success 200 {object} DishResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /dishes/{id} [get]
 func (app *application) showDish(w http.ResponseWriter, r *http.Request) {
 	id, err := readID(r)
 	if err != nil {
@@ -122,7 +150,7 @@ func (app *application) showDish(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		app.serverError(w, err)
+		app.serverError(w, r, err)
 		return
 	}
 
@@ -130,6 +158,18 @@ func (app *application) showDish(w http.ResponseWriter, r *http.Request) {
 		"data": dish,
 	})
 }
+
+// @Summary Create an order
+// @Description Creates a new food order after validating the customer details and requested dishes.
+// @Tags Orders
+// @Accept json
+// @Produce json
+// @Param order body createOrderRequest true "Order details"
+// @Success 201 {object} OrderResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 422 {object} map[string]interface{} "Validation failed"
+// @Failure 500 {object} ErrorResponse
+// @Router /orders [post]
 func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 	var input createOrderRequest
 
@@ -170,7 +210,7 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if err != nil {
-			app.serverError(w, err)
+			app.serverError(w, r, err)
 			return
 		}
 		if !v.Valid() {
@@ -194,7 +234,7 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 
 	err = app.orders.Create(&o)
 	if err != nil {
-		app.serverError(w, err)
+		app.serverError(w, r, err)
 		return
 	}
 

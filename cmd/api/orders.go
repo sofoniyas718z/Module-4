@@ -8,6 +8,15 @@ import (
 	"github.com/sofoniyas718z/Module-4/internal/order"
 )
 
+// @Summary Get an order
+// @Description Returns a single order by its ID.
+// @Tags Orders
+// @Produce json
+// @Param id path string true "Order ID"
+// @Success 200 {object} OrderResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /orders/{id} [get]
 func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Cache-Control", "no-store")
@@ -24,7 +33,7 @@ func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		app.serverError(w, err)
+		app.serverError(w, r, err)
 		return
 	}
 
@@ -33,6 +42,15 @@ func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// @Summary List orders
+// @Description Returns all orders with optional filtering by status and delivery area.
+// @Tags Orders
+// @Produce json
+// @Param status query string false "Filter by order status" Enums(pending,confirmed,preparing,completed,cancelled)
+// @Param area query string false "Filter by delivery area"
+// @Success 200 {object} ListOrdersResponse
+// @Failure 400 {object} ErrorResponse
+// @Router /orders [get]
 func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 	qs := r.URL.Query()
 
@@ -66,6 +84,20 @@ func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 		},
 	})
 }
+
+// @Summary Update order status
+// @Description Updates the status of an existing order.
+// @Tags Orders
+// @Accept json
+// @Produce json
+// @Param id path string true "Order ID"
+// @Param status body UpdateOrderStatusRequest true "New order status"
+// @Success 200 {object} OrderResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 409 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /orders/{id} [patch]
 func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	id, err := readID(r)
 	if err != nil {
@@ -73,9 +105,7 @@ func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	var input struct {
-		Status *order.Status `json:"status"`
-	}
+	var input UpdateOrderStatusRequest
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
 
@@ -116,7 +146,7 @@ func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request
 	}
 
 	if err != nil {
-		app.serverError(w, err)
+		app.serverError(w, r, err)
 		return
 	}
 

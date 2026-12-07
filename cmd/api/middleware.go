@@ -1,10 +1,48 @@
 package main
 
-import "net/http"
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"net/http"
+)
+
+type contextKey string
+
+const requestIDKey contextKey = "requestID"
+const requestLoggerKey contextKey = "requestLogger"
+
+func (app *application) requestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var id [16]byte
+
+		if _, err := rand.Read(id[:]); err != nil {
+			app.serverError(w, r, err)
+			return
+		}
+
+		requestID := hex.EncodeToString(id[:])
+
+		ctx := context.WithValue(r.Context(), requestIDKey, requestID)
+
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
 
 func (app *application) logRequest(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		app.logger.Printf("%s %s", r.Method, r.URL.RequestURI())
+		requestID := r.Context().Value(requestIDKey).(string)
+
+		logger := app.logger.With("request_id", requestID)
+
+		ctx := context.WithValue(r.Context(), requestLoggerKey, logger)
+
+		r = r.WithContext(ctx)
+
+		logger.Info("request received",
+			"method", r.Method,
+			"uri", r.URL.RequestURI(),
+		)
 
 		next.ServeHTTP(w, r)
 	})
