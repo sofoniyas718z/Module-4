@@ -14,7 +14,6 @@ import (
 
 type createOrderRequest struct {
 	Area    string   `json:"area"`
-	Phone   string   `json:"phone"`
 	DishIDs []string `json:"dish_ids"`
 }
 
@@ -59,6 +58,7 @@ func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 	if qs.Has("fasting") {
 		fastingFilter = &fasting
 	}
+
 	sort, err := readSort(qs, "price", "name")
 	if err != nil {
 		app.badRequest(w, err.Error())
@@ -160,13 +160,15 @@ func (app *application) showDish(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary Create an order
-// @Description Creates a new food order after validating the customer details and requested dishes.
+// @Description Creates a new food order for the authenticated customer.
 // @Tags Orders
 // @Accept json
 // @Produce json
+// @Security BearerAuth
 // @Param order body createOrderRequest true "Order details"
 // @Success 201 {object} OrderResponse
 // @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
 // @Failure 422 {object} map[string]interface{} "Validation failed"
 // @Failure 500 {object} ErrorResponse
 // @Router /orders [post]
@@ -184,19 +186,25 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	userID, ok := r.Context().Value(userIDKey).(string)
+	if !ok || userID == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{
+			"error": "authentication required",
+		})
+		return
+	}
+
+	u, ok := app.users.GetByID(userID)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{
+			"error": "invalid authenticated user",
+		})
+		return
+	}
+
 	var v validator.Validator
 
 	v.Check(input.Area != "", "area", "must be provided")
-	phoneDigits := len(input.Phone) == 10
-
-	for _, char := range input.Phone {
-		if char < '0' || char > '9' {
-			phoneDigits = false
-			break
-		}
-	}
-
-	v.Check(phoneDigits, "phone", "must contain exactly 10 digits")
 	v.Check(len(input.DishIDs) > 0, "dish_ids", "must contain at least one dish")
 
 	items := make([]menu.Dish, 0, len(input.DishIDs))
@@ -213,15 +221,17 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 			app.serverError(w, r, err)
 			return
 		}
-		if !v.Valid() {
-			app.failedValidation(w, v.Errors)
-			return
-		}
 
 		items = append(items, dish)
 	}
 
-	o := order.New(input.Area, input.Phone, items)
+	if !v.Valid() {
+		app.failedValidation(w, v.Errors)
+		return
+	}
+
+	o := order.New(input.Area, u.Phone, items)
+	o.UserID = u.ID
 
 	total, err := o.TotalSantim()
 	if err != nil {

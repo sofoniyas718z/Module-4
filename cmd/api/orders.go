@@ -19,7 +19,7 @@ import (
 // @Router /orders/{id} [get]
 func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Cache-Control", "no-store")
+
 	id, err := readID(r)
 	if err != nil {
 		app.notFound(w, "order not found")
@@ -90,10 +90,12 @@ func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 // @Tags Orders
 // @Accept json
 // @Produce json
+// @Security BearerAuth
 // @Param id path string true "Order ID"
 // @Param status body UpdateOrderStatusRequest true "New order status"
 // @Success 200 {object} OrderResponse
 // @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
 // @Failure 404 {object} ErrorResponse
 // @Failure 409 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse

@@ -1,5 +1,25 @@
 basePath: /v1
 definitions:
+  main.AuthTokenResponse:
+    properties:
+      access_token:
+        type: string
+      expires_in:
+        type: integer
+      refresh_token:
+        type: string
+      user:
+        $ref: '#/definitions/main.AuthUserDetail'
+    type: object
+  main.AuthUserDetail:
+    properties:
+      id:
+        type: string
+      phone:
+        type: string
+      role:
+        type: string
+    type: object
   main.DishResponse:
     properties:
       data:
@@ -86,7 +106,17 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  main.loginRequest:
+    properties:
+      password:
+        type: string
       phone:
+        type: string
+    type: object
+  main.refreshRequest:
+    properties:
+      refresh_token:
         type: string
     type: object
   menu.Dish:
@@ -118,6 +148,8 @@ definitions:
         $ref: '#/definitions/order.Status'
       total_santim:
         type: integer
+      user_id:
+        type: string
     type: object
   order.Status:
     enum:
@@ -140,6 +172,83 @@ info:
   title: Addis Eats API
   version: "1.0"
 paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate a user using their phone number and password.
+      parameters:
+      - description: Login credentials
+        in: body
+        name: credentials
+        required: true
+        schema:
+          $ref: '#/definitions/main.loginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.AuthTokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Login
+      tags:
+      - Authentication
+  /auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: Exchange a valid refresh token for a new access token and refresh
+        token.
+      parameters:
+      - description: Refresh token
+        in: body
+        name: refresh
+        required: true
+        schema:
+          $ref: '#/definitions/main.refreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.AuthTokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Refresh access token
+      tags:
+      - Authentication
   /dishes:
     get:
       description: Returns a paginated list of dishes with optional filtering and
@@ -267,8 +376,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new food order after validating the customer details
-        and requested dishes.
+      description: Creates a new food order for the authenticated customer.
       parameters:
       - description: Order details
         in: body
@@ -287,6 +395,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/main.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
         "422":
           description: Validation failed
           schema:
@@ -296,6 +408,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/main.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Create an order
       tags:
       - Orders
@@ -353,6 +467,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/main.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -365,9 +483,17 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/main.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Update order status
       tags:
       - Orders
 schemes:
 - http
+securityDefinitions:
+  BearerAuth:
+    description: 'Enter your JWT as: Bearer <token>'
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

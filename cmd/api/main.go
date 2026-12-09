@@ -6,14 +6,19 @@ import (
 	"os"
 	"time"
 
+	"github.com/sofoniyas718z/Module-4/internal/auth"
 	"github.com/sofoniyas718z/Module-4/internal/menu"
 	"github.com/sofoniyas718z/Module-4/internal/order"
+	"github.com/sofoniyas718z/Module-4/internal/user"
 )
 
 type application struct {
-	logger *slog.Logger
-	dishes menu.DishReader
-	orders order.Store
+	logger        *slog.Logger
+	dishes        menu.DishReader
+	orders        order.Store
+	users         *user.MemoryStore
+	tokens        *auth.TokenManager
+	refreshTokens *auth.RefreshStore
 }
 
 // @title Addis Eats API
@@ -22,6 +27,10 @@ type application struct {
 // @host localhost:8080
 // @BasePath /v1
 // @schemes http
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Enter your JWT as: Bearer <token>
 func main() {
 	addr := os.Getenv("API_ADDR")
 	if addr == "" {
@@ -37,11 +46,32 @@ func main() {
 	}
 
 	logger := slog.New(handler)
+	secret := os.Getenv("JWT_SECRET")
+
+	if len(secret) < 32 {
+		logger.Error("JWT_SECRET must contain at least 32 characters")
+		os.Exit(1)
+	}
+
+	tokens := auth.NewTokenManager(
+		secret,
+		"addis-eats",
+		"addis-eats-api",
+		15*time.Minute,
+	)
 
 	app := &application{
-		logger: logger,
-		dishes: menu.NewMemoryStore(),
-		orders: order.NewMemoryStore(),
+		logger:        logger,
+		dishes:        menu.NewMemoryStore(),
+		orders:        order.NewMemoryStore(),
+		users:         user.NewMemoryStore(),
+		tokens:        tokens,
+		refreshTokens: auth.NewRefreshStore(),
+	}
+
+	if err := user.SeedUsers(app.users); err != nil {
+		logger.Error("failed to seed users", "error", err)
+		os.Exit(1)
 	}
 
 	srv := &http.Server{

@@ -49,6 +49,7 @@ const ServiceFeePercent = 5
 
 type Order struct {
 	ID       string      `json:"id"`
+	UserID   string      `json:"user_id"`
 	Area     string      `json:"area"`
 	Phone    string      `json:"phone"`
 	Items    []menu.Dish `json:"items"`
