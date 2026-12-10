@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	_ "github.com/sofoniyas718z/Module-4/docs"
+	"github.com/sofoniyas718z/Module-4/internal/user"
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
@@ -20,10 +21,15 @@ func (app *application) routes() http.Handler {
 	mux.HandleFunc("POST /v1/auth/login", app.login)
 	mux.HandleFunc("POST /v1/auth/refresh", app.refresh)
 
-	mux.Handle("POST /v1/orders", app.requireAuth(http.HandlerFunc(app.createOrder)))
-	mux.HandleFunc("GET /v1/orders", app.listOrders)
-	mux.HandleFunc("GET /v1/orders/{id}", app.showOrder)
-	mux.Handle("PATCH /v1/orders/{id}", app.requireAuth(http.HandlerFunc(app.updateOrderStatus)))
+	mux.Handle("POST /v1/orders", app.role(http.HandlerFunc(app.createOrder), user.RoleCustomer))
+	mux.Handle("GET /v1/orders", app.authed(http.HandlerFunc(app.listOrders)))
+	mux.Handle("GET /v1/orders/{id}", app.authed(http.HandlerFunc(app.showOrder)))
+	mux.Handle("PATCH /v1/orders/{id}", app.role(
+		http.HandlerFunc(app.updateOrderStatus),
+		user.RoleCustomer,
+		user.RoleCourier,
+		user.RoleRestaurant,
+	))
 
 	mux.HandleFunc("/", app.notFoundRoute)
 

@@ -48,19 +48,23 @@ var (
 const ServiceFeePercent = 5
 
 type Order struct {
-	ID       string      `json:"id"`
-	UserID   string      `json:"user_id"`
-	Area     string      `json:"area"`
-	Phone    string      `json:"phone"`
-	Items    []menu.Dish `json:"items"`
-	PlacedAt string      `json:"placed_at"`
-	Total    int         `json:"total_santim"`
-	Status   Status      `json:"status"`
+	ID        string      `json:"id"`
+	UserID    string      `json:"user_id"`
+	CourierID string      `json:"courier_id,omitempty"`
+	Area      string      `json:"area"`
+	Phone     string      `json:"phone"`
+	Items     []menu.Dish `json:"items"`
+	PlacedAt  string      `json:"placed_at"`
+	Total     int         `json:"total_santim"`
+	Status    Status      `json:"status"`
 }
 
 type Query struct {
-	Status Status
-	Area   string
+	Status       Status
+	Area         string
+	UserID       string
+	CourierID    string
+	RestaurantID string
 }
 
 func Filter(orders []*Order, query Query) []*Order {
@@ -73,6 +77,29 @@ func Filter(orders []*Order, query Query) []*Order {
 
 		if query.Area != "" && o.Area != query.Area {
 			continue
+		}
+
+		if query.UserID != "" && o.UserID != query.UserID {
+			continue
+		}
+
+		if query.CourierID != "" && o.CourierID != query.CourierID {
+			continue
+		}
+
+		if query.RestaurantID != "" {
+			ownsDish := false
+
+			for _, item := range o.Items {
+				if item.RestaurantID == query.RestaurantID {
+					ownsDish = true
+					break
+				}
+			}
+
+			if !ownsDish {
+				continue
+			}
 		}
 
 		filtered = append(filtered, o)

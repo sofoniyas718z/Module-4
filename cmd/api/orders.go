@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/sofoniyas718z/Module-4/internal/auth"
 	"github.com/sofoniyas718z/Module-4/internal/order"
+	"github.com/sofoniyas718z/Module-4/internal/user"
 )
 
 // @Summary Get an order
@@ -31,9 +33,14 @@ func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 		app.notFound(w, "order not found")
 		return
 	}
-
 	if err != nil {
 		app.serverError(w, r, err)
+		return
+	}
+
+	claims, ok := r.Context().Value(userClaimsKey).(*auth.Claims)
+	if !ok || !app.canView(claims, o) {
+		app.notFound(w, "order not found")
 		return
 	}
 
@@ -52,6 +59,14 @@ func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} ErrorResponse
 // @Router /orders [get]
 func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
+	claims, ok := r.Context().Value(userClaimsKey).(*auth.Claims)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{
+			"error": "authentication required",
+		})
+		return
+	}
+
 	qs := r.URL.Query()
 
 	status := order.Status(readString(qs, "status"))
@@ -69,6 +84,20 @@ func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 	query := order.Query{
 		Status: status,
 		Area:   area,
+	}
+
+	switch claims.Role {
+	case user.RoleCustomer:
+		query.UserID = claims.Subject
+	case user.RoleCourier:
+		query.CourierID = claims.Subject
+	case user.RoleRestaurant:
+		query.RestaurantID = claims.Subject
+	default:
+		writeJSON(w, http.StatusForbidden, map[string]string{
+			"error": "insufficient permissions",
+		})
+		return
 	}
 
 	orders := order.Filter(app.orders.All(), query)
@@ -107,6 +136,22 @@ func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	o, err := app.orders.ByID(id)
+	if errors.Is(err, order.ErrOrderNotFound) {
+		app.notFound(w, "order not found")
+		return
+	}
+	if err != nil {
+		app.serverError(w, r, err)
+		return
+	}
+
+	claims, ok := r.Context().Value(userClaimsKey).(*auth.Claims)
+	if !ok || !app.canModify(claims, o) {
+		app.notFound(w, "order not found")
+		return
+	}
+
 	var input UpdateOrderStatusRequest
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
@@ -124,14 +169,30 @@ func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if *input.Status == order.StatusCancelled {
+		if !app.canCancel(claims, o) {
+			writeJSON(w, http.StatusForbidden, map[string]string{
+				"error": "insufficient permissions",
+			})
+			return
+		}
+	} else if claims.Role == user.RoleCustomer {
+		writeJSON(w, http.StatusForbidden, map[string]string{
+			"error": "customers can only cancel orders",
+		})
+		return
+	}
+
 	switch *input.Status {
-	case order.StatusPending, order.StatusConfirmed, order.StatusPreparing, order.StatusCompleted, order.StatusCancelled:
+	case order.StatusPending, order.StatusConfirmed,
+		order.StatusPreparing, order.StatusCompleted,
+		order.StatusCancelled:
 	default:
 		app.badRequest(w, "invalid order status")
 		return
 	}
 
-	o, err := app.orders.UpdateStatus(id, *input.Status)
+	updated, err := app.orders.UpdateStatus(id, *input.Status)
 
 	if errors.Is(err, order.ErrOrderNotFound) {
 		app.notFound(w, "order not found")
@@ -153,6 +214,6 @@ func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request
 	}
 
 	writeJSON(w, http.StatusOK, envelope{
-		"data": o,
+		"data": updated,
 	})
 }

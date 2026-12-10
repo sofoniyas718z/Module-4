@@ -321,3 +321,37 @@ The following checks were performed:
 - `git diff --check`
 
 Swagger UI was used to successfully test health checks, dish retrieval, order creation, order retrieval, order updates, and order filtering.
+
+## Authorization and Permission Matrix
+
+Addis Eats uses three authorization mechanisms:
+
+- **Role-Based Access Control (RBAC):** Permissions depend on the user's role.
+- **Ownership:** Users can only access resources they own or are assigned to.
+- **Attribute-Based Access Control (ABAC):** Additional conditions, such as order status, determine whether an action is allowed.
+
+### Permission Matrix
+
+| Endpoint                | Customer               | Courier                          | Restaurant                  |
+| ----------------------- | ---------------------- | -------------------------------- | --------------------------- |
+| GET `/v1/dishes`        | Public                 | Public                           | Public                      |
+| POST `/v1/dishes`       | No                     | No                               | Own menu only               |
+| PATCH `/v1/dishes/{id}` | No                     | No                               | Own dish only               |
+| POST `/v1/orders`       | Yes                    | No                               | No                          |
+| GET `/v1/orders`        | Own orders only        | Assigned only                    | Orders for own menu         |
+| GET `/v1/orders/{id}`   | Own only               | Assigned only                    | Own menu only               |
+| PATCH `/v1/orders/{id}` | Cancel own, if pending | Update status of assigned orders | Accept or reject own orders |
+
+### Authorization Response Codes
+
+- **401 Unauthorized:** The request has a missing, invalid, or expired access token.
+- **403 Forbidden:** The authenticated user does not have the required role to access an endpoint.
+- **404 Not Found:** The requested object does not exist or the user is not allowed to access it.
+
+### Object-Level Authorization
+
+Every endpoint that accepts a resource ID must verify that the authenticated user is allowed to access or modify that specific resource.
+
+For inaccessible objects, the API returns the same 404 response as it would for a nonexistent object. This prevents users from discovering whether another user's resources exist.
+
+Collection endpoints must be scoped using the authenticated user's identity from the JWT. Client-supplied parameters must never be allowed to widen that access.
