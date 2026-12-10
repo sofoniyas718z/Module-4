@@ -40,6 +40,26 @@ func (app *application) notFound(w http.ResponseWriter, message string) {
 	})
 }
 
+func (app *application) rateLimitExceeded(w http.ResponseWriter, r *http.Request, retryAfter int) {
+	w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+	w.Header().Set("X-RateLimit-Limit", "2")
+	w.Header().Set("X-RateLimit-Remaining", "0")
+
+	logger := app.logger
+
+	if requestLogger, ok := r.Context().Value(requestLoggerKey).(*slog.Logger); ok {
+		logger = requestLogger
+	}
+
+	logger.Warn("rate limit exceeded", "method", r.Method, "path", r.URL.Path)
+
+	writeJSON(w, http.StatusTooManyRequests, envelope{
+		"error": map[string]string{
+			"message": "rate limit exceeded",
+		},
+	})
+}
+
 func (app *application) serverError(w http.ResponseWriter, r *http.Request, err error) {
 	logger := app.logger
 

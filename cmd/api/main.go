@@ -19,6 +19,7 @@ type application struct {
 	users         *user.MemoryStore
 	tokens        *auth.TokenManager
 	refreshTokens *auth.RefreshStore
+	limiter       *rateLimiter
 }
 
 // @title Addis Eats API
@@ -67,6 +68,7 @@ func main() {
 		users:         user.NewMemoryStore(),
 		tokens:        tokens,
 		refreshTokens: auth.NewRefreshStore(),
+		limiter:       newRateLimiter(),
 	}
 
 	if err := user.SeedUsers(app.users); err != nil {

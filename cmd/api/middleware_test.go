@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"golang.org/x/time/rate"
 )
 
 func TestSecureHeaders(t *testing.T) {
@@ -184,5 +186,60 @@ func TestRequestLogger(t *testing.T) {
 
 	if strings.Count(output, "request_id=") != 2 {
 		t.Error("expected both log entries to contain the request ID")
+	}
+}
+func TestRateLimiterAllowsRequestsWithinLimit(t *testing.T) {
+	rl := &rateLimiter{
+		clients: make(map[string]*client),
+	}
+
+	limiter := rl.getClient("client-1", rate.Limit(5), 5)
+
+	for i := 0; i < 5; i++ {
+		if !limiter.Allow() {
+			t.Fatalf("request %d should have been allowed", i+1)
+		}
+	}
+}
+
+func TestRateLimiterBlocksRequestsOverLimit(t *testing.T) {
+	rl := &rateLimiter{
+		clients: make(map[string]*client),
+	}
+
+	limiter := rl.getClient("client-1", rate.Limit(5), 5)
+
+	for i := 0; i < 5; i++ {
+		limiter.Allow()
+	}
+
+	if limiter.Allow() {
+		t.Fatal("sixth request should have been blocked")
+	}
+}
+
+func TestRateLimiterSeparatesClients(t *testing.T) {
+	rl := &rateLimiter{
+		clients: make(map[string]*client),
+	}
+
+	client1 := rl.getClient("client-1", rate.Limit(1), 1)
+	client2 := rl.getClient("client-2", rate.Limit(1), 1)
+
+	client1.Allow()
+
+	if !client2.Allow() {
+		t.Fatal("different clients should have independent limits")
+	}
+}
+
+func TestClientKey(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "192.168.1.10:54321"
+
+	got := clientKey(req)
+
+	if got != "192.168.1.10" {
+		t.Fatalf("expected 192.168.1.10, got %s", got)
 	}
 }

@@ -42,10 +42,10 @@ type AuthUserDetail struct {
 // @Router /auth/login [post]
 func (app *application) login(w http.ResponseWriter, r *http.Request) {
 	var input loginRequest
-
+	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
 	err := json.NewDecoder(r.Body).Decode(&input)
 	if err != nil {
-		app.badRequest(w, err.Error())
+		app.badRequest(w, "invalid request body")
 		return
 	}
 
@@ -106,9 +106,10 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 func (app *application) refresh(w http.ResponseWriter, r *http.Request) {
 	var input refreshRequest
 
+	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
 	err := json.NewDecoder(r.Body).Decode(&input)
 	if err != nil {
-		app.badRequest(w, err.Error())
+		app.badRequest(w, "invalid request body")
 		return
 	}
 

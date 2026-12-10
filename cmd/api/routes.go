@@ -18,7 +18,7 @@ func (app *application) routes() http.Handler {
 	mux.HandleFunc("GET /v1/dishes", app.listMenu)
 	mux.HandleFunc("GET /v1/dishes/{id}", app.showDish)
 
-	mux.HandleFunc("POST /v1/auth/login", app.login)
+	mux.Handle("POST /v1/auth/login", app.loginRateLimit(http.HandlerFunc(app.login)))
 	mux.HandleFunc("POST /v1/auth/refresh", app.refresh)
 
 	mux.Handle("POST /v1/orders", app.role(http.HandlerFunc(app.createOrder), user.RoleCustomer))
@@ -33,7 +33,7 @@ func (app *application) routes() http.Handler {
 
 	mux.HandleFunc("/", app.notFoundRoute)
 
-	return app.requestID(secureHeaders(app.logRequest(enableCORS(mux))))
+	return app.requestID(secureHeaders(app.logRequest(enableCORS(app.rateLimit(mux)))))
 }
 
 func (app *application) notFoundRoute(w http.ResponseWriter, r *http.Request) {

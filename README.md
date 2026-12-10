@@ -355,3 +355,49 @@ Every endpoint that accepts a resource ID must verify that the authenticated use
 For inaccessible objects, the API returns the same 404 response as it would for a nonexistent object. This prevents users from discovering whether another user's resources exist.
 
 Collection endpoints must be scoped using the authenticated user's identity from the JWT. Client-supplied parameters must never be allowed to widen that access.
+
+## SECURITY — Day 63 API Security Audit
+
+### Before
+
+The initial nine-check audit was not recorded before implementation. Therefore, the original results are unavailable.
+
+### After — Security Audit Results
+
+| #   | Security Check             | Result | Evidence                                                                                                               |
+| --- | -------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 1   | Login brute force          | PASS   | Sixth login attempt returned 429 after five failed attempts, with rate-limit headers.                                  |
+| 2   | Cross-user object access   | PASS   | Order authorization tests cover different customers and unauthorized couriers/restaurants.                             |
+| 3   | Mass assignment            | PASS   | PATCH accepts only the status field and rejects unknown fields.                                                        |
+| 4   | Oversized request body     | PASS   | All four write handlers use a 1 MB MaxBytesReader limit.                                                               |
+| 5   | Excessive collection limit | PASS   | Dish and order collection limits are clamped to 100.                                                                   |
+| 6   | Error verbosity            | PASS   | Internal errors are logged privately; generic messages are returned to clients.                                        |
+| 7   | CORS whitelist             | PASS   | Exact origin matching; unlisted origins receive no Allow-Origin header.                                                |
+| 8   | Secrets                    | PASS   | Repository search found code references and test credentials, but no actual hardcoded secrets in the reviewed results. |
+| 9   | Security headers           | PASS   | Tests verify nosniff, DENY, and Vary behavior.                                                                         |
+
+### Implemented Protections
+
+- Global rate limiting: 2 requests per second, burst of 4.
+- Login rate limiting: 5 attempts per minute.
+- Rate-limit responses include Retry-After and rate-limit headers.
+- Idle rate-limit clients are removed by a background cleanup process.
+- Request bodies are limited to 1 MB on write endpoints.
+- Collection pagination limits are capped at 100.
+- CORS allows only the configured origin.
+- Security headers are applied to responses.
+- PATCH requests reject unexpected fields.
+
+### Remaining Risks
+
+- Rate limiting is in-memory and applies to a single application instance.
+- HSTS has not yet been configured.
+- Secret rotation is not implemented.
+- Rate-limit bypass scenarios involving rotating IP addresses and spoofed X-Forwarded-For headers still need dedicated testing.
+- govulncheck has not yet been run.
+
+### Final Verification
+
+- `go test ./...` — PASS
+- `go test -race ./...` — PASS
+- `go vet ./...` — PASS

@@ -100,12 +100,44 @@ func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	page, err := readInt(qs, "page", 1)
+	if err != nil || page < 1 {
+		app.badRequest(w, "page must be an integer greater than 0")
+		return
+	}
+
+	limit, err := readInt(qs, "limit", 20)
+	if err != nil || limit < 1 {
+		app.badRequest(w, "limit must be an integer greater than 0")
+		return
+	}
+
+	if limit > 100 {
+		limit = 100
+	}
+
 	orders := order.Filter(app.orders.All(), query)
+	total := len(orders)
+	pages := (total + limit - 1) / limit
+
+	start := total
+	if page <= pages {
+		start = (page - 1) * limit
+	}
+	end := start + limit
+	if end > total {
+		end = total
+	}
+
+	orders = orders[start:end]
 
 	writeJSON(w, http.StatusOK, envelope{
 		"data": orders,
 		"meta": map[string]any{
-			"count": len(orders),
+			"page":  page,
+			"limit": limit,
+			"total": total,
+			"pages": pages,
 			"filters": map[string]string{
 				"status": string(status),
 				"area":   area,
@@ -202,7 +234,7 @@ func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request
 	if errors.Is(err, order.ErrInvalidStatusTransition) {
 		writeJSON(w, http.StatusConflict, envelope{
 			"error": map[string]string{
-				"message": err.Error(),
+				"message": "invalid order status transition",
 			},
 		})
 		return

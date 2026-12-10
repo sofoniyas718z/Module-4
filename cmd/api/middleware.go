@@ -4,7 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"net"
 	"net/http"
+	"sync"
+	"time"
+
+	"golang.org/x/time/rate"
 )
 
 type contextKey string
@@ -61,16 +66,126 @@ func secureHeaders(next http.Handler) http.Handler {
 func enableCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-
+		w.Header().Set("Vary", "Origin")
 		if origin == "http://localhost:3000" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Vary", "Origin")
+
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		}
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+type client struct {
+	limiter  *rate.Limiter
+	lastSeen time.Time
+}
+
+type rateLimiter struct {
+	mu      sync.Mutex
+	clients map[string]*client
+}
+
+func newRateLimiter() *rateLimiter {
+	rl := &rateLimiter{
+		clients: make(map[string]*client),
+	}
+
+	go rl.cleanupOldClients()
+
+	return rl
+}
+
+func clientKey(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+
+	return host
+}
+
+func (rl *rateLimiter) getClient(key string, limit rate.Limit, burst int) *rate.Limiter {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+
+	c, exists := rl.clients[key]
+
+	if !exists {
+		limiter := rate.NewLimiter(limit, burst)
+
+		rl.clients[key] = &client{
+			limiter:  limiter,
+			lastSeen: time.Now(),
+		}
+
+		return limiter
+	}
+
+	c.lastSeen = time.Now()
+
+	return c.limiter
+}
+
+func (rl *rateLimiter) cleanupOldClients() {
+	for {
+		time.Sleep(5 * time.Minute)
+
+		now := time.Now()
+
+		rl.mu.Lock()
+
+		for key, c := range rl.clients {
+			if now.Sub(c.lastSeen) > 30*time.Minute {
+				delete(rl.clients, key)
+			}
+		}
+
+		rl.mu.Unlock()
+	}
+}
+func (app *application) rateLimit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := clientKey(r)
+		limiter := app.limiter.getClient(key, rate.Limit(2), 4)
+
+		if !limiter.Allow() {
+			w.Header().Set("Retry-After", "1")
+			w.Header().Set("X-RateLimit-Limit", "2")
+			w.Header().Set("X-RateLimit-Remaining", "0")
+
+			app.rateLimitExceeded(w, r, 1)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (app *application) loginRateLimit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := "login:" + clientKey(r)
+		limiter := app.limiter.getClient(key, rate.Limit(5.0/60.0), 5)
+
+		if !limiter.Allow() {
+			w.Header().Set("Retry-After", "12")
+			w.Header().Set("X-RateLimit-Limit", "5")
+			w.Header().Set("X-RateLimit-Remaining", "0")
+
+			writeJSON(w, http.StatusTooManyRequests, envelope{
+				"error": map[string]string{
+					"message": "too many login attempts",
+				},
+			})
+
+			app.logger.Warn("login rate limit exceeded", "ip", clientKey(r))
 			return
 		}
 
