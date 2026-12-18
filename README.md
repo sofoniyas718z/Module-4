@@ -401,3 +401,12 @@ The initial nine-check audit was not recorded before implementation. Therefore, 
 - `go test ./...` — PASS
 - `go test -race ./...` — PASS
 - `go vet ./...` — PASS
+
+### Vulnerability Scan
+
+- Go version: 1.27.5
+- Updated golang.org/x/net to v0.64.0.
+- govulncheck ./...: No vulnerabilities found.
+- GO-2026-6859: Resolved.
+- GO-2026-7051: Resolved.
+- GO-2026-7052: Resolved.
