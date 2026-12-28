@@ -30,12 +30,16 @@ func (app *application) routes() http.Handler {
 		user.RoleCourier,
 		user.RoleRestaurant,
 	))
-
+	mux.Handle("POST /v1/dishes/{id}/image", app.role(
+		http.HandlerFunc(app.uploadDishImage),
+		user.RoleRestaurant,
+	))
+	mux.HandleFunc("GET /v1/dishes/{id}/image", app.showDishImage)
 	mux.HandleFunc("/", app.notFoundRoute)
 
 	return app.requestID(secureHeaders(app.logRequest(enableCORS(app.rateLimit(mux)))))
 }
 
 func (app *application) notFoundRoute(w http.ResponseWriter, r *http.Request) {
-	app.notFound(w, "resource not found")
+	app.notFound(w, r, "resource not found")
 }

@@ -4,22 +4,27 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/sofoniyas718z/Module-4/internal/auth"
 	"github.com/sofoniyas718z/Module-4/internal/menu"
 	"github.com/sofoniyas718z/Module-4/internal/order"
+	"github.com/sofoniyas718z/Module-4/internal/storage"
 	"github.com/sofoniyas718z/Module-4/internal/user"
 )
 
 type application struct {
-	logger        *slog.Logger
-	dishes        menu.DishReader
-	orders        order.Store
-	users         *user.MemoryStore
-	tokens        *auth.TokenManager
-	refreshTokens *auth.RefreshStore
-	limiter       *rateLimiter
+	logger         *slog.Logger
+	dishes         menu.DishReader
+	dishImages     menu.DishImageWriter
+	orders         order.Store
+	users          *user.MemoryStore
+	tokens         *auth.TokenManager
+	refreshTokens  *auth.RefreshStore
+	limiter        *rateLimiter
+	files          storage.Store
+	maxUploadBytes int64
 }
 
 // @title Addis Eats API
@@ -53,6 +58,20 @@ func main() {
 		logger.Error("JWT_SECRET must contain at least 32 characters")
 		os.Exit(1)
 	}
+	uploadDir := os.Getenv("UPLOAD_DIR")
+	if uploadDir == "" {
+		uploadDir = "./uploads"
+	}
+	maxUploadBytes := int64(5 << 20)
+
+	if value := os.Getenv("MAX_UPLOAD_BYTES"); value != "" {
+		parsed, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || parsed <= 0 {
+			logger.Error("MAX_UPLOAD_BYTES must be a positive integer")
+			os.Exit(1)
+		}
+		maxUploadBytes = parsed
+	}
 
 	tokens := auth.NewTokenManager(
 		secret,
@@ -61,14 +80,19 @@ func main() {
 		15*time.Minute,
 	)
 
+	dishStore := menu.NewMemoryStore()
+
 	app := &application{
-		logger:        logger,
-		dishes:        menu.NewMemoryStore(),
-		orders:        order.NewMemoryStore(),
-		users:         user.NewMemoryStore(),
-		tokens:        tokens,
-		refreshTokens: auth.NewRefreshStore(),
-		limiter:       newRateLimiter(),
+		logger:         logger,
+		dishes:         dishStore,
+		dishImages:     dishStore,
+		orders:         order.NewMemoryStore(),
+		users:          user.NewMemoryStore(),
+		tokens:         tokens,
+		refreshTokens:  auth.NewRefreshStore(),
+		limiter:        newRateLimiter(),
+		files:          storage.NewLocal(uploadDir),
+		maxUploadBytes: maxUploadBytes,
 	}
 
 	if err := user.SeedUsers(app.users); err != nil {

@@ -123,6 +123,8 @@ definitions:
     properties:
       id:
         type: string
+      image_url:
+        type: string
       is_fasting:
         type: boolean
       name:
@@ -133,6 +135,8 @@ definitions:
   order.Order:
     properties:
       area:
+        type: string
+      courier_id:
         type: string
       id:
         type: string
@@ -325,6 +329,85 @@ paths:
           schema:
             $ref: '#/definitions/main.ErrorResponse'
       summary: Get a dish
+      tags:
+      - Dishes
+  /dishes/{id}/image:
+    get:
+      description: Retrieve a dish image by dish ID.
+      parameters:
+      - description: Dish ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - image/jpeg
+      - image/png
+      - image/webp
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get a dish image
+      tags:
+      - Dishes
+    post:
+      consumes:
+      - multipart/form-data
+      description: Upload or replace a restaurant dish image.
+      parameters:
+      - description: Dish ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Image file
+        in: formData
+        name: image
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "413":
+          description: Request Entity Too Large
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upload a dish image
       tags:
       - Dishes
   /health:

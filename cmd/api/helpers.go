@@ -24,20 +24,12 @@ func readString(qs url.Values, key string) string {
 	return strings.TrimSpace(qs.Get(key))
 }
 
-func (app *application) badRequest(w http.ResponseWriter, message string) {
-	writeJSON(w, http.StatusBadRequest, envelope{
-		"error": map[string]string{
-			"message": message,
-		},
-	})
+func (app *application) badRequest(w http.ResponseWriter, r *http.Request, message string) {
+	app.handleError(w, r, http.StatusBadRequest, message, nil, nil)
 }
 
-func (app *application) notFound(w http.ResponseWriter, message string) {
-	writeJSON(w, http.StatusNotFound, envelope{
-		"error": map[string]string{
-			"message": message,
-		},
-	})
+func (app *application) notFound(w http.ResponseWriter, r *http.Request, message string) {
+	app.handleError(w, r, http.StatusNotFound, message, nil, nil)
 }
 
 func (app *application) rateLimitExceeded(w http.ResponseWriter, r *http.Request, retryAfter int) {
@@ -61,19 +53,7 @@ func (app *application) rateLimitExceeded(w http.ResponseWriter, r *http.Request
 }
 
 func (app *application) serverError(w http.ResponseWriter, r *http.Request, err error) {
-	logger := app.logger
-
-	if requestLogger, ok := r.Context().Value(requestLoggerKey).(*slog.Logger); ok {
-		logger = requestLogger
-	}
-
-	logger.Error("server error", "error", err)
-
-	writeJSON(w, http.StatusInternalServerError, envelope{
-		"error": map[string]string{
-			"message": "internal server error",
-		},
-	})
+	app.handleError(w, r, http.StatusInternalServerError, "", nil, err)
 }
 
 func readBool(qs url.Values, key string) (bool, error) {
@@ -106,6 +86,7 @@ func readSort(qs url.Values, allowedValues ...string) (string, error) {
 
 	return "", fmt.Errorf("invalid sort value: %s", value)
 }
+
 func readID(r *http.Request) (string, error) {
 	id := r.PathValue("id")
 
@@ -139,11 +120,7 @@ func readInt(qs url.Values, key string, defaultValue int) (int, error) {
 
 	return n, nil
 }
-func (app *application) failedValidation(w http.ResponseWriter, errors []*validator.ValidationError) {
-	writeJSON(w, http.StatusUnprocessableEntity, envelope{
-		"error": map[string]any{
-			"message": "validation failed",
-			"fields":  errors,
-		},
-	})
+
+func (app *application) failedValidation(w http.ResponseWriter, r *http.Request, fields []*validator.ValidationError) {
+	app.handleError(w, r, http.StatusUnprocessableEntity, "validation failed", fields, nil)
 }

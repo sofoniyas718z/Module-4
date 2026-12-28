@@ -49,7 +49,7 @@ func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 
 	fasting, err := readBool(qs, "fasting")
 	if err != nil {
-		app.badRequest(w, err.Error())
+		app.badRequest(w, r, err.Error())
 		return
 	}
 
@@ -61,19 +61,19 @@ func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 
 	sort, err := readSort(qs, "price", "name")
 	if err != nil {
-		app.badRequest(w, err.Error())
+		app.badRequest(w, r, err.Error())
 		return
 	}
 
 	page, err := readInt(qs, "page", 1)
 	if err != nil || page < 1 {
-		app.badRequest(w, "page must be an integer greater than 0")
+		app.badRequest(w, r, "page must be an integer greater than 0")
 		return
 	}
 
 	limit, err := readInt(qs, "limit", 20)
 	if err != nil || limit < 1 {
-		app.badRequest(w, "limit must be an integer greater than 0")
+		app.badRequest(w, r, "limit must be an integer greater than 0")
 		return
 	}
 
@@ -138,14 +138,14 @@ func (app *application) listMenu(w http.ResponseWriter, r *http.Request) {
 func (app *application) showDish(w http.ResponseWriter, r *http.Request) {
 	id, err := readID(r)
 	if err != nil {
-		app.notFound(w, "dish not found")
+		app.notFound(w, r, "dish not found")
 		return
 	}
 
 	dish, err := app.dishes.ByID(id)
 
 	if errors.Is(err, menu.ErrNotFound) {
-		app.notFound(w, "dish not found")
+		app.notFound(w, r, "dish not found")
 		return
 	}
 
@@ -182,7 +182,7 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 
 	err := dec.Decode(&input)
 	if err != nil {
-		app.badRequest(w, "invalid request body")
+		app.badRequest(w, r, "invalid request body")
 		return
 	}
 
@@ -226,7 +226,7 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !v.Valid() {
-		app.failedValidation(w, v.Errors)
+		app.failedValidation(w, r, v.Errors)
 		return
 	}
 
@@ -236,7 +236,7 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 	total, err := o.TotalSantim()
 	if err != nil {
 		v.AddError("area", "is not a supported delivery area")
-		app.failedValidation(w, v.Errors)
+		app.failedValidation(w, r, v.Errors)
 		return
 	}
 

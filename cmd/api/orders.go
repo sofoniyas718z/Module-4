@@ -24,13 +24,13 @@ func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 
 	id, err := readID(r)
 	if err != nil {
-		app.notFound(w, "order not found")
+		app.notFound(w, r, "order not found")
 		return
 	}
 
 	o, err := app.orders.ByID(id)
 	if errors.Is(err, order.ErrOrderNotFound) {
-		app.notFound(w, "order not found")
+		app.notFound(w, r, "order not found")
 		return
 	}
 	if err != nil {
@@ -40,7 +40,7 @@ func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 
 	claims, ok := r.Context().Value(userClaimsKey).(*auth.Claims)
 	if !ok || !app.canView(claims, o) {
-		app.notFound(w, "order not found")
+		app.notFound(w, r, "order not found")
 		return
 	}
 
@@ -77,7 +77,7 @@ func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 		order.StatusPreparing, order.StatusCompleted,
 		order.StatusCancelled:
 	default:
-		app.badRequest(w, "invalid order status")
+		app.badRequest(w, r, "invalid order status")
 		return
 	}
 
@@ -102,13 +102,13 @@ func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 
 	page, err := readInt(qs, "page", 1)
 	if err != nil || page < 1 {
-		app.badRequest(w, "page must be an integer greater than 0")
+		app.badRequest(w, r, "page must be an integer greater than 0")
 		return
 	}
 
 	limit, err := readInt(qs, "limit", 20)
 	if err != nil || limit < 1 {
-		app.badRequest(w, "limit must be an integer greater than 0")
+		app.badRequest(w, r, "limit must be an integer greater than 0")
 		return
 	}
 
@@ -164,13 +164,13 @@ func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	id, err := readID(r)
 	if err != nil {
-		app.notFound(w, "order not found")
+		app.notFound(w, r, "order not found")
 		return
 	}
 
 	o, err := app.orders.ByID(id)
 	if errors.Is(err, order.ErrOrderNotFound) {
-		app.notFound(w, "order not found")
+		app.notFound(w, r, "order not found")
 		return
 	}
 	if err != nil {
@@ -180,7 +180,7 @@ func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request
 
 	claims, ok := r.Context().Value(userClaimsKey).(*auth.Claims)
 	if !ok || !app.canModify(claims, o) {
-		app.notFound(w, "order not found")
+		app.notFound(w, r, "order not found")
 		return
 	}
 
@@ -192,12 +192,12 @@ func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request
 	dec.DisallowUnknownFields()
 
 	if err := dec.Decode(&input); err != nil {
-		app.badRequest(w, "invalid request body")
+		app.badRequest(w, r, "invalid request body")
 		return
 	}
 
 	if input.Status == nil {
-		app.badRequest(w, "status is required")
+		app.badRequest(w, r, "status is required")
 		return
 	}
 
@@ -220,14 +220,14 @@ func (app *application) updateOrderStatus(w http.ResponseWriter, r *http.Request
 		order.StatusPreparing, order.StatusCompleted,
 		order.StatusCancelled:
 	default:
-		app.badRequest(w, "invalid order status")
+		app.badRequest(w, r, "invalid order status")
 		return
 	}
 
 	updated, err := app.orders.UpdateStatus(id, *input.Status)
 
 	if errors.Is(err, order.ErrOrderNotFound) {
-		app.notFound(w, "order not found")
+		app.notFound(w, r, "order not found")
 		return
 	}
 

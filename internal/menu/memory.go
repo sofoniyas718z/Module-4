@@ -34,3 +34,17 @@ func (m *MemoryStore) ByID(id string) (Dish, error) {
 
 	return Dish{}, ErrNotFound
 }
+
+func (m *MemoryStore) UpdateImage(id, key, contentType string) (Dish, error) {
+	for i := range m.dishes {
+		if m.dishes[i].ID == id {
+			m.dishes[i].ImageKey = key
+			m.dishes[i].ImageType = contentType
+			m.dishes[i].ImageURL = "/v1/dishes/" + id + "/image"
+
+			return m.dishes[i], nil
+		}
+	}
+
+	return Dish{}, ErrNotFound
+}

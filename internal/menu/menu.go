@@ -13,6 +13,9 @@ type Dish struct {
 	PriceSantim  int    `json:"price_santim"`
 	IsFasting    bool   `json:"is_fasting"`
 	RestaurantID string `json:"-"`
+	ImageKey     string `json:"-"`
+	ImageType    string `json:"-"`
+	ImageURL     string `json:"image_url,omitempty"`
 }
 
 type Query struct {
@@ -23,6 +26,10 @@ type Query struct {
 type DishReader interface {
 	Page(query Query, page, limit int) ([]Dish, int, error)
 	ByID(id string) (Dish, error)
+}
+
+type DishImageWriter interface {
+	UpdateImage(id, key, contentType string) (Dish, error)
 }
 
 func Menu() []Dish {
