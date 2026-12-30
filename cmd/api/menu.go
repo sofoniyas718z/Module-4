@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/sofoniyas718z/Module-4/internal/menu"
+	"github.com/sofoniyas718z/Module-4/internal/notify"
 	"github.com/sofoniyas718z/Module-4/internal/order"
 	"github.com/sofoniyas718z/Module-4/internal/validator"
 )
@@ -247,6 +248,18 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 		app.serverError(w, r, err)
 		return
 	}
+
+	notification := notify.Notification{
+		To:       notify.Recipient{Phone: u.Phone},
+		Template: "order.created",
+		Data: map[string]any{
+			"user_id":  u.ID,
+			"order_id": o.ID,
+			"area":     o.Area,
+		},
+	}
+
+	app.sendNotification(notification)
 
 	w.Header().Set("Location", "/orders/"+o.ID)
 

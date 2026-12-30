@@ -12,6 +12,7 @@ func (app *application) routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.Handle("GET /swagger/", httpSwagger.Handler())
+	mux.HandleFunc("GET /debug/metrics", app.metricsHandler)
 
 	mux.HandleFunc("GET /v1/health", app.healthHandler)
 
@@ -35,6 +36,7 @@ func (app *application) routes() http.Handler {
 		user.RoleRestaurant,
 	))
 	mux.HandleFunc("GET /v1/dishes/{id}/image", app.showDishImage)
+
 	mux.HandleFunc("/", app.notFoundRoute)
 
 	return app.requestID(secureHeaders(app.logRequest(enableCORS(app.rateLimit(mux)))))

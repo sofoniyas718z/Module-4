@@ -40,3 +40,17 @@ func (s *MemoryStore) GetByPhone(phone string) (User, bool) {
 
 	return User{}, false
 }
+func (s *MemoryStore) UpdatePreferences(id string, preferences NotificationPreferences) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	u, ok := s.users[id]
+	if !ok {
+		return false
+	}
+
+	u.Preferences = preferences
+	s.users[id] = u
+
+	return true
+}

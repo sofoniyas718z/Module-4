@@ -23,6 +23,11 @@ func SeedUsers(store *MemoryStore) error {
 			Phone:        account.phone,
 			Role:         account.role,
 			PasswordHash: hash,
+			Preferences: NotificationPreferences{
+				OrderUpdates:    true,
+				DeliveryUpdates: true,
+				Promotions:      false,
+			},
 		})
 	}
 
